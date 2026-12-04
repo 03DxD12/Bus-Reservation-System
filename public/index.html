@@ -37,12 +37,17 @@
     <main>
       <section class="hero">
         <div class="hero-copy">
-          <p class="eyebrow">Philippines intercity travel</p>
+          <p class="eyebrow eyebrow-pill"><i class="ri-compass-3-line" aria-hidden="true"></i> Philippines intercity travel</p>
           <h1>Voyage</h1>
           <p>
-            Search live schedules, choose your seats, reserve your ticket, and keep your
-            booking reference ready for boarding.
+            Search live schedules, choose your seats, reserve your ticket, and track your
+            bus in real time all the way to your destination.
           </p>
+          <div class="hero-highlights">
+            <span><i class="ri-route-line" aria-hidden="true"></i> 3 Major Terminals</span>
+            <span><i class="ri-armchair-fill" aria-hidden="true"></i> Live Seat Map</span>
+            <span><i class="ri-qr-code-line" aria-hidden="true"></i> Instant QR Ticket</span>
+          </div>
         </div>
 
         <form id="search-form" class="search-panel">
@@ -224,6 +229,13 @@
       </section>
     </main>
 
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <a class="brand" href="#top"><i class="ri-bus-wifi-fill" aria-hidden="true"></i> Voyage</a>
+        <p class="muted">Intercity Bus Reservations &amp; Live Route Tracking</p>
+      </div>
+    </footer>
+
     <div
       id="booking-modal"
       class="modal hidden"
@@ -269,6 +281,11 @@
             <div class="seat-map-header">
               <strong>Select seats</strong>
               <span id="seat-help" class="muted">Loading seat map...</span>
+            </div>
+            <div class="seat-legend" aria-hidden="true">
+              <span><i class="legend-dot available"></i> Available</span>
+              <span><i class="legend-dot selected"></i> Selected</span>
+              <span><i class="legend-dot taken"></i> Taken</span>
             </div>
             <div id="seat-map" class="seat-map"></div>
           </div>

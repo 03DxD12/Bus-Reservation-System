@@ -13,6 +13,15 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || "dev-only-change-me";
 const COOKIE_NAME = "voyage_token";
+const VALID_TRIP_STATUSES = new Set([
+  "SCHEDULED",
+  "BOARDING",
+  "ON_THE_WAY",
+  "DELAYED",
+  "ARRIVED",
+  "CANCELLED",
+]);
+const tripTelemetry = new Map();
 
 app.use(express.json());
 app.use((req, res, next) => {
@@ -163,6 +172,41 @@ function bookingInclude() {
   };
 }
 
+function getTripTracking(trip) {
+  const live = tripTelemetry.get(trip.id);
+  const dep = new Date(trip.departureTime).getTime();
+  const arr = new Date(trip.arrivalTime).getTime();
+  const scheduledProgress =
+    Number.isFinite(dep) && Number.isFinite(arr) && arr > dep
+      ? Math.min(1, Math.max(0, (Date.now() - dep) / (arr - dep)))
+      : 0;
+
+  const progress = live?.progress ?? scheduledProgress;
+  const originName = trip.route.origin.name;
+  const destName = trip.route.destination.name;
+  const currentLocation =
+    live?.currentLocation ||
+    (trip.status === "ARRIVED" || progress >= 1
+      ? destName
+      : trip.status === "ON_THE_WAY" || progress > 0
+        ? `En route (${originName} -> ${destName})`
+        : originName);
+
+  const remainingMs = Math.max(0, arr - Date.now());
+  const etaMinutes =
+    live?.etaMinutes ?? (progress >= 1 ? 0 : Math.round((remainingMs / 60000) * (1 - progress)));
+
+  return {
+    tripStatus: trip.status,
+    progress,
+    currentLocation,
+    lat: live?.lat ?? null,
+    lng: live?.lng ?? null,
+    etaMinutes,
+    updatedAt: live?.updatedAt ?? null,
+  };
+}
+
 function formatBooking(booking) {
   return {
     id: booking.id,
@@ -184,7 +228,10 @@ function formatBooking(booking) {
       destination: booking.trip.route.destination.name,
       date: dayjs(booking.trip.departureTime).format("YYYY-MM-DD"),
       time: dayjs(booking.trip.departureTime).format("hh:mm A"),
+      departureTime: booking.trip.departureTime,
+      arrivalTime: booking.trip.arrivalTime,
       busType: booking.trip.busType,
+      tracking: getTripTracking(booking.trip),
     },
   };
 }
@@ -415,6 +462,100 @@ app.get("/api/admin/stats", authOptional, requireAdmin, async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Failed to load dashboard stats" });
+  }
+});
+
+app.get("/api/admin/trips", authOptional, requireAdmin, async (req, res) => {
+  try {
+    const trips = await prisma.trip.findMany({
+      orderBy: { departureTime: "asc" },
+      take: 30,
+      include: { route: { include: { origin: true, destination: true } } },
+    });
+    res.json(
+      trips.map((trip) => ({
+        id: trip.id,
+        route: `${trip.route.origin.name} -> ${trip.route.destination.name}`,
+        origin: trip.route.origin.name,
+        destination: trip.route.destination.name,
+        date: dayjs(trip.departureTime).format("YYYY-MM-DD"),
+        time: dayjs(trip.departureTime).format("hh:mm A"),
+        busType: trip.busType,
+        seatsAvailable: trip.seatsAvailable,
+        capacity: trip.capacity,
+        status: trip.status,
+        tracking: getTripTracking(trip),
+      }))
+    );
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to load trips" });
+  }
+});
+
+app.post("/api/admin/trips/:id/tracking", authOptional, requireAdmin, async (req, res) => {
+  try {
+    const tripId = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(tripId) || tripId <= 0) {
+      return res.status(400).json({ error: "Invalid trip ID" });
+    }
+
+    const status = String(req.body.status || "").trim().toUpperCase();
+    if (status && !VALID_TRIP_STATUSES.has(status)) {
+      return res.status(400).json({ error: "Invalid trip status" });
+    }
+
+    const trip = await prisma.trip.findUnique({
+      where: { id: tripId },
+      include: { route: { include: { origin: true, destination: true } } },
+    });
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+
+    const updatedTrip = status
+      ? await prisma.trip.update({
+          where: { id: tripId },
+          data: { status },
+          include: { route: { include: { origin: true, destination: true } } },
+        })
+      : trip;
+
+    const existing = tripTelemetry.get(tripId) || {};
+    const parsedProgress = Number(req.body.progress);
+    const progress = Number.isFinite(parsedProgress)
+      ? Math.min(1, Math.max(0, parsedProgress))
+      : status === "ARRIVED"
+        ? 1
+        : status === "SCHEDULED"
+          ? 0
+          : existing.progress;
+
+    const currentLocation =
+      String(req.body.currentLocation || "").trim() || existing.currentLocation || null;
+    const lat = Number.isFinite(Number(req.body.lat)) ? Number(req.body.lat) : existing.lat ?? null;
+    const lng = Number.isFinite(Number(req.body.lng)) ? Number(req.body.lng) : existing.lng ?? null;
+    const etaMinutes = Number.isFinite(Number(req.body.etaMinutes))
+      ? Math.max(0, Math.round(Number(req.body.etaMinutes)))
+      : existing.etaMinutes;
+
+    tripTelemetry.set(tripId, {
+      progress,
+      currentLocation,
+      lat,
+      lng,
+      etaMinutes,
+      updatedAt: new Date().toISOString(),
+    });
+
+    res.json({
+      id: updatedTrip.id,
+      status: updatedTrip.status,
+      tracking: getTripTracking(updatedTrip),
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to update trip tracking" });
   }
 });
 

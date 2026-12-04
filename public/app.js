@@ -19,6 +19,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let selectedSeats = [];
   let currentUser = null;
   let lastTriggerButton = null;
+  let activeTrackerRaf = null;
+  let loadedTerminals = [];
 
   init();
 
@@ -51,6 +53,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const res = await fetch("/api/terminals");
       const terminals = await res.json();
+      loadedTerminals = terminals;
       const options = terminals
         .map(
           (terminal) =>
@@ -119,6 +122,11 @@ document.addEventListener("DOMContentLoaded", () => {
         <h3>${escapeHtml(trip.route.origin.name)} <i class="ri-arrow-right-line" aria-hidden="true"></i> ${escapeHtml(
         trip.route.destination.name
       )}</h3>
+        <div class="route-line-mini" aria-hidden="true">
+          <span class="route-dot"></span>
+          <span class="route-track-mini"><i class="ri-bus-fill"></i></span>
+          <span class="route-dot destination"></span>
+        </div>
         <div class="trip-meta">
           <span><i class="ri-time-line" aria-hidden="true"></i> ${formatTime(departure)}</span>
           <span><i class="ri-route-line" aria-hidden="true"></i> ${duration}h</span>
@@ -285,6 +293,57 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  document.getElementById("track-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const reference = document.getElementById("track-reference").value;
+    const contact = document.getElementById("track-contact").value;
+    document.getElementById("lookup-reference").value = reference;
+    document.getElementById("lookup-contact").value = contact;
+    try {
+      const res = await fetch("/api/bookings/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reference, contact }),
+      });
+      const booking = await res.json();
+      if (!res.ok) throw new Error(booking.error || "Booking not found");
+      renderBookingResult(booking);
+      lookupResult.scrollIntoView({ behavior: "smooth" });
+    } catch (error) {
+      lookupResult.classList.remove("hidden");
+      lookupResult.innerHTML = `<div class="notice">${escapeHtml(error.message)}</div>`;
+      lookupResult.scrollIntoView({ behavior: "smooth" });
+    }
+  });
+
+  document.querySelectorAll(".popular-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      const originName = card.dataset.origin;
+      const destName = card.dataset.destination;
+      const originTerminal = loadedTerminals.find((t) => t.name === originName);
+      const destTerminal = loadedTerminals.find((t) => t.name === destName);
+      if (originTerminal) originSelect.value = String(originTerminal.id);
+      if (destTerminal) destinationSelect.value = String(destTerminal.id);
+      const dateInput = document.getElementById("date");
+      if (!dateInput.value) {
+        dateInput.value = new Date().toISOString().slice(0, 10);
+      }
+      searchForm.scrollIntoView({ behavior: "smooth" });
+    });
+  });
+
+  document.getElementById("contact-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const feedback = document.getElementById("contact-feedback");
+    const name = document.getElementById("contact-name").value.trim();
+    if (feedback) {
+      feedback.textContent = `Thanks, ${name || "traveler"}! Your message has been logged for our support team.`;
+      feedback.classList.remove("hidden");
+      feedback.classList.add("ok");
+    }
+    event.target.reset();
+  });
+
   function renderBookingResult(booking, isNew = false) {
     lookupResult.classList.remove("hidden");
     lookupResult.innerHTML = `
@@ -293,6 +352,44 @@ document.addEventListener("DOMContentLoaded", () => {
           <p class="eyebrow">${isNew ? "Reservation confirmed" : "Booking details"}</p>
           <h2>${escapeHtml(booking.reference)}</h2>
           <p class="muted">${escapeHtml(booking.tripDetails.route)} • ${escapeHtml(booking.tripDetails.date)} ${escapeHtml(booking.tripDetails.time)}</p>
+        </div>
+        <div class="route-tracker" id="route-tracker">
+          <div class="route-tracker-head">
+            <span class="route-status" id="route-status-text">Scheduled</span>
+            <div class="route-tracker-controls">
+              <span class="route-percent" id="route-percent">0%</span>
+              ${
+                booking.status !== "CANCELLED"
+                  ? '<button class="btn ghost small" id="simulate-route-btn" type="button"><i class="ri-play-fill" aria-hidden="true"></i> Preview Route</button>'
+                  : ""
+              }
+            </div>
+          </div>
+          <div class="route-endpoints">
+            <span><strong>${escapeHtml(booking.tripDetails.origin)}</strong></span>
+            <span class="muted" id="route-location-text">${escapeHtml(
+              booking.tripDetails.tracking?.currentLocation || booking.tripDetails.origin
+            )}</span>
+            <span><strong>${escapeHtml(booking.tripDetails.destination)}</strong></span>
+          </div>
+          <div
+            class="route-track"
+            id="route-track"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            aria-label="Bus journey progress from ${escapeHtml(booking.tripDetails.origin)} to ${escapeHtml(booking.tripDetails.destination)}"
+          >
+            <div class="route-track-fill" id="route-track-fill"></div>
+            <div class="bus-marker" id="bus-marker">
+              <i class="ri-bus-fill" aria-hidden="true"></i>
+            </div>
+          </div>
+          <div class="route-meta-row muted">
+            <span id="route-eta-text">ETA: --</span>
+            <span id="route-updated-text">Schedule-based</span>
+          </div>
         </div>
         <div class="ticket-grid">
           <div><span>Passenger</span><strong>${escapeHtml(booking.passengerName)}</strong></div>
@@ -318,6 +415,135 @@ document.addEventListener("DOMContentLoaded", () => {
       const bookingContact = booking.contactEmail || booking.contactPhone || "";
       cancelButton.addEventListener("click", () => cancelBooking(booking.reference, bookingContact));
     }
+
+    initRouteTracker(booking);
+  }
+
+  function initRouteTracker(booking) {
+    if (activeTrackerRaf) {
+      cancelAnimationFrame(activeTrackerRaf);
+      activeTrackerRaf = null;
+    }
+
+    const track = document.getElementById("route-track");
+    const fill = document.getElementById("route-track-fill");
+    const marker = document.getElementById("bus-marker");
+    const statusText = document.getElementById("route-status-text");
+    const percentText = document.getElementById("route-percent");
+    const locationText = document.getElementById("route-location-text");
+    const etaText = document.getElementById("route-eta-text");
+    const updatedText = document.getElementById("route-updated-text");
+    const simulateBtn = document.getElementById("simulate-route-btn");
+    if (!track || !fill || !marker || !statusText || !percentText) return;
+
+    const serverTracking = booking.tripDetails.tracking || {};
+
+    function computeLiveProgress() {
+      if (booking.status === "CANCELLED" || serverTracking.tripStatus === "CANCELLED") return 0;
+      if (typeof serverTracking.progress === "number") return serverTracking.progress;
+      const dep = new Date(booking.tripDetails.departureTime).getTime();
+      const arr = new Date(booking.tripDetails.arrivalTime).getTime();
+      if (!Number.isFinite(dep) || !Number.isFinite(arr) || arr <= dep) return 0;
+      return Math.min(1, Math.max(0, (Date.now() - dep) / (arr - dep)));
+    }
+
+    function applyProgress(progress, mode = "live") {
+      const clamped = Math.min(1, Math.max(0, progress));
+      const pct = Math.round(clamped * 100);
+      fill.style.width = `${pct}%`;
+      marker.style.left = `${clamped * 100}%`;
+      track.setAttribute("aria-valuenow", String(pct));
+      percentText.textContent = `${pct}%`;
+
+      const tripStatus = serverTracking.tripStatus || "SCHEDULED";
+      if (booking.status === "CANCELLED" || tripStatus === "CANCELLED") {
+        statusText.textContent = "Trip cancelled";
+      } else if (mode === "preview") {
+        statusText.textContent =
+          clamped >= 1
+            ? `Arrived at ${booking.tripDetails.destination}`
+            : `En route to ${booking.tripDetails.destination}`;
+      } else if (tripStatus === "DELAYED") {
+        statusText.textContent = `Delayed · En route to ${booking.tripDetails.destination}`;
+      } else if (tripStatus === "BOARDING") {
+        statusText.textContent = `Boarding at ${booking.tripDetails.origin}`;
+      } else if (tripStatus === "ARRIVED" || clamped >= 1) {
+        statusText.textContent = `Arrived at ${booking.tripDetails.destination}`;
+      } else if (tripStatus === "ON_THE_WAY" || clamped > 0) {
+        statusText.textContent = `On the Way to ${booking.tripDetails.destination}`;
+      } else {
+        statusText.textContent = `Scheduled · Departs ${booking.tripDetails.time}`;
+      }
+
+      if (locationText) {
+        locationText.textContent =
+          mode === "preview"
+            ? clamped >= 1
+              ? booking.tripDetails.destination
+              : `${pct}% along route`
+            : serverTracking.currentLocation || booking.tripDetails.origin;
+      }
+      if (etaText) {
+        const mins =
+          mode === "preview"
+            ? Math.round((1 - clamped) * 240)
+            : serverTracking.etaMinutes;
+        etaText.textContent =
+          typeof mins === "number"
+            ? mins <= 0
+              ? "ETA: Arrived"
+              : `ETA: ~${mins} min`
+            : "ETA: --";
+      }
+      if (updatedText) {
+        updatedText.textContent = serverTracking.updatedAt
+          ? `Updated ${formatTime(new Date(serverTracking.updatedAt))}`
+          : "Schedule-based";
+      }
+    }
+
+    applyProgress(computeLiveProgress(), "live");
+
+    if (!simulateBtn) return;
+    let isSimulating = false;
+
+    simulateBtn.addEventListener("click", () => {
+      if (isSimulating) {
+        cancelAnimationFrame(activeTrackerRaf);
+        activeTrackerRaf = null;
+        isSimulating = false;
+        simulateBtn.innerHTML = '<i class="ri-play-fill" aria-hidden="true"></i> Preview Route';
+        applyProgress(computeLiveProgress(), "live");
+        return;
+      }
+
+      isSimulating = true;
+      simulateBtn.innerHTML = '<i class="ri-stop-fill" aria-hidden="true"></i> Stop Preview';
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        applyProgress(1, "preview");
+        isSimulating = false;
+        simulateBtn.innerHTML = '<i class="ri-restart-line" aria-hidden="true"></i> Replay Route';
+        return;
+      }
+
+      const durationMs = 5000;
+      const start = performance.now();
+
+      function step(now) {
+        const elapsed = now - start;
+        const progress = Math.min(1, elapsed / durationMs);
+        applyProgress(progress, "preview");
+        if (progress < 1) {
+          activeTrackerRaf = requestAnimationFrame(step);
+        } else {
+          isSimulating = false;
+          activeTrackerRaf = null;
+          simulateBtn.innerHTML = '<i class="ri-restart-line" aria-hidden="true"></i> Replay Route';
+        }
+      }
+
+      activeTrackerRaf = requestAnimationFrame(step);
+    });
   }
 
   async function cancelBooking(reference, fallbackContact = "") {

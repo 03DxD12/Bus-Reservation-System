@@ -96,6 +96,19 @@
           <div id="route-breakdown" class="route-list"></div>
         </article>
       </section>
+
+      <section class="admin-panel trip-monitor-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Driver &amp; dispatch</p>
+            <h2>Live trip tracking</h2>
+          </div>
+          <p id="trip-monitor-feedback" class="muted" role="status" aria-live="polite"></p>
+        </div>
+        <div id="trip-monitor" class="trip-monitor-list">
+          <div class="notice">Loading trips...</div>
+        </div>
+      </section>
     </main>
 
     <script>
@@ -123,7 +136,7 @@
       });
 
       async function refreshDashboard() {
-        await Promise.all([loadBookings(), loadStats()]);
+        await Promise.all([loadBookings(), loadStats(), loadTrips()]);
       }
 
       async function loadBookings() {
@@ -187,6 +200,99 @@
             .join("") || '<div class="notice">No revenue yet.</div>';
         } catch (error) {
           document.getElementById("route-breakdown").innerHTML = `<div class="notice">${escapeHtml(error.message)}</div>`;
+        }
+      }
+
+      async function loadTrips() {
+        const monitor = document.getElementById("trip-monitor");
+        const feedback = document.getElementById("trip-monitor-feedback");
+        try {
+          const res = await fetch("/api/admin/trips");
+          const trips = await res.json();
+          if (!res.ok) throw new Error(trips.error || "Unable to load trips");
+          if (!trips.length) {
+            monitor.innerHTML = '<div class="notice">No trips generated yet. Search a route on the passenger site to generate departures.</div>';
+            return;
+          }
+
+          monitor.innerHTML = trips
+            .map((trip) => {
+              const pct = Math.round((trip.tracking?.progress || 0) * 100);
+              const loc = trip.tracking?.currentLocation || trip.origin;
+              return `
+                <div class="trip-monitor-row" data-trip-id="${trip.id}">
+                  <div>
+                    <strong>${escapeHtml(trip.route)}</strong>
+                    <span class="muted">${escapeHtml(trip.date)} ${escapeHtml(trip.time)} · ${escapeHtml(trip.busType)}</span>
+                  </div>
+                  <select class="trip-status-select" aria-label="Trip status for ${escapeHtml(trip.route)}">
+                    ${["SCHEDULED", "BOARDING", "ON_THE_WAY", "DELAYED", "ARRIVED", "CANCELLED"]
+                      .map(
+                        (s) =>
+                          `<option value="${s}" ${trip.status === s ? "selected" : ""}>${s.replaceAll("_", " ")}</option>`
+                      )
+                      .join("")}
+                  </select>
+                  <input class="trip-location-input" value="${escapeHtml(loc)}" placeholder="Current location" aria-label="Current location" />
+                  <input class="trip-progress-input" type="number" min="0" max="100" value="${pct}" aria-label="Progress percent" />
+                  <div class="trip-monitor-actions">
+                    <button class="btn secondary small save-tracking-btn" type="button">Update</button>
+                    <button class="btn ghost small gps-tracking-btn" type="button">Share GPS</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+
+          monitor.querySelectorAll(".trip-monitor-row").forEach((row) => {
+            const tripId = row.dataset.tripId;
+            const statusEl = row.querySelector(".trip-status-select");
+            const locEl = row.querySelector(".trip-location-input");
+            const progEl = row.querySelector(".trip-progress-input");
+
+            async function pushTracking(extra = {}) {
+              feedback.textContent = "Updating...";
+              const res = await fetch(`/api/admin/trips/${tripId}/tracking`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  status: statusEl.value,
+                  currentLocation: locEl.value,
+                  progress: Number(progEl.value) / 100,
+                  ...extra,
+                }),
+              });
+              const data = await res.json();
+              feedback.textContent = res.ok
+                ? `Updated trip #${tripId} (${data.status})`
+                : data.error || "Update failed";
+            }
+
+            row.querySelector(".save-tracking-btn").addEventListener("click", () => pushTracking());
+            row.querySelector(".gps-tracking-btn").addEventListener("click", () => {
+              if (!navigator.geolocation) {
+                feedback.textContent = "Geolocation is not supported in this browser.";
+                return;
+              }
+              feedback.textContent = "Reading GPS...";
+              navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                  const lat = Number(pos.coords.latitude.toFixed(5));
+                  const lng = Number(pos.coords.longitude.toFixed(5));
+                  locEl.value = `GPS (${lat}, ${lng})`;
+                  if (statusEl.value === "SCHEDULED" || statusEl.value === "BOARDING") {
+                    statusEl.value = "ON_THE_WAY";
+                  }
+                  pushTracking({ lat, lng });
+                },
+                (err) => {
+                  feedback.textContent = `GPS error: ${err.message}`;
+                }
+              );
+            });
+          });
+        } catch (error) {
+          monitor.innerHTML = `<div class="notice">${escapeHtml(error.message)}</div>`;
         }
       }
 

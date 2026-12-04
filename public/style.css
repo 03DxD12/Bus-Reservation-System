@@ -336,8 +336,50 @@ td {
 }
 
 .trip-card h3 {
-  margin: 18px 0;
+  margin: 18px 0 12px;
   font-size: 1.2rem;
+}
+
+.route-line-mini {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.route-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--primary);
+  flex-shrink: 0;
+}
+
+.route-dot.destination {
+  background: var(--secondary);
+}
+
+.route-track-mini {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(45, 212, 191, 0.5), rgba(245, 158, 11, 0.5));
+}
+
+.route-track-mini i {
+  position: absolute;
+  top: 50%;
+  left: 16%;
+  transform: translate(-50%, -50%);
+  padding: 0 4px;
+  background: var(--panel);
+  color: var(--primary);
+  font-size: 0.95rem;
+  transition: transform 280ms var(--ease-out);
+}
+
+.trip-card:hover .route-track-mini i {
+  transform: translate(120%, -50%);
 }
 
 .trip-meta {
@@ -503,6 +545,196 @@ td {
 
 .ticket-card {
   padding: 22px;
+}
+
+.route-tracker {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.route-tracker-head,
+.route-tracker-controls,
+.route-endpoints {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.route-status {
+  color: var(--primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.route-percent {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.route-endpoints {
+  margin: 14px 0 10px;
+  font-size: 0.92rem;
+}
+
+.route-track {
+  position: relative;
+  height: 8px;
+  margin: 10px 14px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.route-track-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary), var(--secondary));
+}
+
+.bus-marker {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #052522;
+  box-shadow: 0 4px 14px rgba(45, 212, 191, 0.45);
+}
+
+.bus-marker i {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.route-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.popular-grid,
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.popular-card,
+.feature-card,
+.faq-item,
+.contact-card {
+  background: rgba(23, 32, 45, 0.88);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 18px;
+}
+
+.popular-card {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+
+.popular-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(45, 212, 191, 0.45);
+}
+
+.popular-card strong {
+  font-size: 1.15rem;
+}
+
+.feature-card {
+  display: grid;
+  gap: 10px;
+}
+
+.feature-card i {
+  font-size: 1.4rem;
+  color: var(--primary);
+}
+
+.feature-card p,
+.faq-item p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.faq-list {
+  display: grid;
+  gap: 12px;
+}
+
+.faq-item summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+
+.faq-item[open] summary {
+  margin-bottom: 10px;
+  color: var(--primary);
+}
+
+.contact-card {
+  display: grid;
+  gap: 12px;
+}
+
+.message.ok {
+  color: #bbf7d0;
+}
+
+.trip-monitor-panel {
+  margin-top: 16px;
+}
+
+.trip-monitor-list {
+  display: grid;
+  gap: 10px;
+}
+
+.trip-monitor-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) 150px minmax(150px, 1fr) 90px auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.trip-monitor-row div:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.trip-monitor-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .ticket-grid {
@@ -751,7 +983,8 @@ td small {
   }
 
   .filter-row,
-  .lookup-card {
+  .lookup-card,
+  .trip-monitor-row {
     grid-template-columns: 1fr;
   }
 }
@@ -762,7 +995,8 @@ td small {
   .admin-header,
   .trip-card-top,
   .total-bar,
-  .ticket-actions {
+  .ticket-actions,
+  .route-tracker-head {
     align-items: stretch;
     flex-direction: column;
   }

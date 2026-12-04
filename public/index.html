@@ -16,12 +16,17 @@
     />
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
-    <nav class="topbar">
+  <body id="top">
+    <nav class="topbar" aria-label="Primary navigation">
       <a class="brand" href="index.html"><i class="ri-bus-wifi-fill" aria-hidden="true"></i> Voyage</a>
       <div class="nav-links">
-        <a class="active" href="index.html">Book</a>
-        <a href="#lookup-panel">My Booking</a>
+        <a class="active" href="#top">Home</a>
+        <a href="#search-form">Book</a>
+        <a href="#lookup-panel">My Bookings</a>
+        <a href="#track-panel">Track Bus</a>
+        <a href="#about-section">About</a>
+        <a href="#faq-section">FAQs</a>
+        <a href="#contact-section">Contact</a>
         <a href="admin.html">Admin</a>
       </div>
       <div class="auth-chip" id="auth-chip">
@@ -103,6 +108,120 @@
       </section>
 
       <section id="lookup-result" class="section hidden" aria-live="polite"></section>
+
+      <section id="track-panel" class="section split-section">
+        <div>
+          <p class="eyebrow">Live bus tracking</p>
+          <h2>Track my bus</h2>
+          <p class="muted">
+            Monitor your confirmed trip's live route progress, current location, status, and
+            estimated arrival time.
+          </p>
+        </div>
+        <form id="track-form" class="lookup-card">
+          <input id="track-reference" placeholder="Booking reference" aria-label="Track booking reference" required />
+          <input id="track-contact" placeholder="Email or phone" aria-label="Track email or phone" required />
+          <button type="submit" class="btn primary">
+            <i class="ri-map-pin-time-line" aria-hidden="true"></i> Track Bus
+          </button>
+        </form>
+      </section>
+
+      <section id="routes-section" class="section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Featured corridors</p>
+            <h2>Popular routes</h2>
+          </div>
+          <p class="muted">Click any route to pre-fill your trip search</p>
+        </div>
+        <div class="popular-grid">
+          <button class="popular-card" type="button" data-origin="Manila" data-destination="Baguio">
+            <span class="bus-pill">Daily · Deluxe &amp; Regular</span>
+            <strong>Manila &rarr; Baguio</strong>
+            <span class="muted">From ₱750.00</span>
+          </button>
+          <button class="popular-card" type="button" data-origin="Manila" data-destination="Cebu">
+            <span class="bus-pill">Express · Deluxe &amp; Regular</span>
+            <strong>Manila &rarr; Cebu</strong>
+            <span class="muted">From ₱1,450.00</span>
+          </button>
+          <button class="popular-card" type="button" data-origin="Baguio" data-destination="Cebu">
+            <span class="bus-pill">Intercity · Deluxe &amp; Regular</span>
+            <strong>Baguio &rarr; Cebu</strong>
+            <span class="muted">From ₱1,650.00</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="about-section" class="section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Why choose Voyage</p>
+            <h2>About our fleet &amp; commitment</h2>
+          </div>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <i class="ri-shield-check-line" aria-hidden="true"></i>
+            <h3>Safety First</h3>
+            <p class="muted">Scheduled fleet inspections, verified drivers, and real-time trip status monitoring.</p>
+          </article>
+          <article class="feature-card">
+            <i class="ri-armchair-line" aria-hidden="true"></i>
+            <h3>Guaranteed Seats</h3>
+            <p class="muted">Live seat-map locking prevents double bookings across Regular and Deluxe coaches.</p>
+          </article>
+          <article class="feature-card">
+            <i class="ri-qr-code-line" aria-hidden="true"></i>
+            <h3>QR E-Tickets</h3>
+            <p class="muted">Instant digital boarding passes with QR verification and live route tracking.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="faq-section" class="section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Help center</p>
+            <h2>Frequently asked questions</h2>
+          </div>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>How do I book a bus ticket?</summary>
+            <p class="muted">Select your origin, destination, and travel date above, pick a departure, choose your seats on the seat map, and confirm your reservation.</p>
+          </details>
+          <details class="faq-item">
+            <summary>What payment methods are supported?</summary>
+            <p class="muted">You can choose Pay on Boarding or Mock GCash during checkout. Your e-ticket and QR code are generated immediately.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How can I track my bus or cancel a booking?</summary>
+            <p class="muted">Enter your booking reference and email or phone in My Bookings or Track My Bus to view live trip progress, print your ticket, or cancel.</p>
+          </details>
+        </div>
+      </section>
+
+      <section id="contact-section" class="section split-section">
+        <div>
+          <p class="eyebrow">Customer support</p>
+          <h2>Contact us</h2>
+          <p class="muted">
+            Terminal Desk: Cubao &amp; PITX Hubs, Metro Manila<br />
+            Phone: +63 2 8555 0199 &bull; Email: support@voyage.local
+          </p>
+        </div>
+        <form id="contact-form" class="contact-card">
+          <input id="contact-name" placeholder="Your name" aria-label="Your name" required />
+          <input id="contact-reply-email" type="email" placeholder="Your email" aria-label="Your email" required />
+          <input id="contact-subject" placeholder="Message or booking reference" aria-label="Message or booking reference" required />
+          <button type="submit" class="btn secondary">
+            <i class="ri-send-plane-line" aria-hidden="true"></i> Send Message
+          </button>
+          <p id="contact-feedback" class="message form-feedback hidden" role="status" aria-live="polite"></p>
+        </form>
+      </section>
     </main>
 
     <div

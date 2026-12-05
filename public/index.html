@@ -19,7 +19,7 @@
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       crossorigin=""
     />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=20261205" />
     <script
       src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
       crossorigin=""
@@ -273,9 +273,14 @@
                 <i class="ri-signal-wifi-off-line" aria-hidden="true"></i> Simulate Dead Zone
               </button>
             </div>
-            <button class="btn ghost full" id="share-family-map-btn" type="button">
-              <i class="ri-share-forward-line" aria-hidden="true"></i> Share Live Trip with Family / Parents
-            </button>
+            <div class="live-map-actions" style="grid-template-columns: 1fr 1fr;">
+              <button class="btn ghost" id="share-family-map-btn" type="button">
+                <i class="ri-share-forward-line" aria-hidden="true"></i> Share with Family
+              </button>
+              <a class="btn ghost" id="open-gmaps-link" href="https://www.google.com/maps?q=16.1155,120.5465" target="_blank" rel="noopener noreferrer">
+                <i class="ri-map-pin-line" aria-hidden="true"></i> Open in Google Maps
+              </a>
+            </div>
           </aside>
         </div>
       </section>
@@ -626,6 +631,6 @@
       </div>
     </div>
 
-    <script src="app.js"></script>
+    <script src="app.js?v=20261205"></script>
   </body>
 </html>

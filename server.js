@@ -237,13 +237,19 @@ function formatBooking(booking) {
 }
 
 app.get("/admin.html", requireAdminPage, (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   res.sendFile(path.join(__dirname, "public", "admin.html"));
 });
 
 app.use(
   express.static(path.join(__dirname, "public"), {
+    etag: false,
+    lastModified: false,
     setHeaders: (res, filePath) => {
       if (/\.(html|css|js)$/i.test(filePath)) {
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+        res.setHeader("Pragma", "no-cache");
+        res.setHeader("Expires", "0");
         const currentType = res.getHeader("Content-Type");
         if (currentType && !String(currentType).includes("charset")) {
           res.setHeader("Content-Type", `${currentType}; charset=utf-8`);

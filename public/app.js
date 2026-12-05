@@ -1321,12 +1321,37 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (typeof window.L !== "undefined" && document.getElementById("luzon-leaflet-map")) {
       leafletMap = window.L.map("luzon-leaflet-map", { zoomControl: true }).setView([15.2, 121.05], 7);
-      window.L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-        attribution: "&copy; OpenStreetMap &copy; CARTO",
-        maxZoom: 18,
-      }).addTo(leafletMap);
+      const googleStreets = window.L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", {
+        subdomains: ["0", "1", "2", "3"],
+        attribution: "&copy; Google Maps",
+        maxZoom: 20,
+      });
+      const googleHybrid = window.L.tileLayer("https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", {
+        subdomains: ["0", "1", "2", "3"],
+        attribution: "&copy; Google Maps",
+        maxZoom: 20,
+      });
+      const osmFallback = window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap",
+        maxZoom: 19,
+      });
+
+      googleStreets.addTo(leafletMap);
+      googleStreets.on("tileerror", () => {
+        if (!leafletMap.hasLayer(osmFallback)) {
+          osmFallback.addTo(leafletMap);
+        }
+      });
+
+      window.L.control.layers(
+        { "Google Maps": googleStreets, Satellite: googleHybrid, OpenStreetMap: osmFallback },
+        null,
+        { position: "bottomright" }
+      ).addTo(leafletMap);
+
       routeLayerGroup = window.L.layerGroup().addTo(leafletMap);
       markerLayerGroup = window.L.layerGroup().addTo(leafletMap);
+      setTimeout(() => leafletMap?.invalidateSize(), 200);
     }
 
     function interpolateLatLng(waypoints, t) {
@@ -1425,6 +1450,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (dwellEl) {
         dwellEl.textContent = selected.dwellNote || "";
         dwellEl.classList.toggle("hidden", !selected.dwellNote);
+      }
+
+      const gmapsLink = document.getElementById("open-gmaps-link");
+      if (gmapsLink && selected.waypoints) {
+        const { latLng } = interpolateLatLng(selected.waypoints, selected.progress);
+        gmapsLink.href = `https://www.google.com/maps?q=${latLng[0].toFixed(5)},${latLng[1].toFixed(5)}`;
       }
 
       if (!leafletMap || !routeLayerGroup || !markerLayerGroup) return;

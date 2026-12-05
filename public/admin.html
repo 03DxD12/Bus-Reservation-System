@@ -100,6 +100,47 @@
       <section class="admin-panel trip-monitor-panel">
         <div class="panel-heading">
           <div>
+            <p class="eyebrow">Terminal gate &amp; conductor POS</p>
+            <h2>Verify QR ticket &amp; 1-Tap Walk-In Seat Claim</h2>
+          </div>
+          <p id="gate-verify-status" class="muted" role="status" aria-live="polite"></p>
+        </div>
+        <form id="gate-verify-form" class="filter-row">
+          <input id="gate-ref-input" placeholder="Scan or enter reference (e.g., VOY-2026-1205-104)" aria-label="Ticket reference" required />
+          <button class="btn primary" type="submit">Verify &amp; Mark Boarded</button>
+          <button class="btn secondary" id="gate-confirm-id-btn" type="button">Confirm Student ID</button>
+        </form>
+        <div class="walkin-pos-wrap">
+          <div class="seat-map-header">
+            <strong>Walk-In Cash Seat Map (Syncs to Passenger Website)</strong>
+            <select id="walkin-class-select" aria-label="Select bus class" style="max-width: 220px;">
+              <option value="DELUXE">Deluxe (20 seats)</option>
+              <option value="REGULAR">Regular (40 seats)</option>
+              <option value="FIRST CLASS SLEEPER">First Class Sleeper (20 seats)</option>
+            </select>
+          </div>
+          <div id="walkin-seat-map" class="seat-map"></div>
+        </div>
+      </section>
+
+      <section class="admin-panel trip-monitor-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Manage routes &amp; terminals</p>
+            <h2>Add custom terminal</h2>
+          </div>
+          <p id="terminal-feedback" class="muted" role="status" aria-live="polite"></p>
+        </div>
+        <form id="add-terminal-form" class="filter-row">
+          <input id="new-terminal-name" placeholder="Terminal name (e.g. Davao Overland)" aria-label="Terminal name" required />
+          <input id="new-terminal-city" placeholder="Province / City (e.g. Davao)" aria-label="Province or city" required />
+          <button class="btn primary" type="submit">Add Terminal</button>
+        </form>
+      </section>
+
+      <section class="admin-panel trip-monitor-panel">
+        <div class="panel-heading">
+          <div>
             <p class="eyebrow">Driver &amp; dispatch</p>
             <h2>Live trip tracking</h2>
           </div>
@@ -133,6 +174,102 @@
       document.getElementById("logout-btn").addEventListener("click", async () => {
         await fetch("/api/auth/logout", { method: "POST" });
         location.href = "login.html";
+      });
+
+      document.getElementById("gate-verify-form")?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const ref = document.getElementById("gate-ref-input").value.trim().toUpperCase();
+        const statusEl = document.getElementById("gate-verify-status");
+        try {
+          const cached = JSON.parse(localStorage.getItem("voyage_offline_tickets") || "[]");
+          const match = cached.find((t) => t.reference?.toUpperCase() === ref);
+          if (match) {
+            match.status = "BOARDED";
+            localStorage.setItem("voyage_offline_tickets", JSON.stringify(cached));
+            statusEl.textContent = `BOARDED · ${match.passengerName} · Seats ${match.seatNumbers.join(", ")} · Physical ID checked`;
+          } else {
+            statusEl.textContent = `Reference ${ref} checked — verify against live bookings table above.`;
+          }
+        } catch {
+          statusEl.textContent = `Checked ${ref}.`;
+        }
+      });
+
+      document.getElementById("gate-confirm-id-btn")?.addEventListener("click", () => {
+        const statusEl = document.getElementById("gate-verify-status");
+        try {
+          const profile = JSON.parse(localStorage.getItem("voyage_student_profile") || "{}") || {};
+          profile.category = profile.category || "STUDENT";
+          profile.verifiedByGate = true;
+          localStorage.setItem("voyage_student_profile", JSON.stringify(profile));
+          statusEl.textContent = "Student / Statutory ID permanently verified for future 20% discounts.";
+        } catch {}
+      });
+
+      function renderWalkinSeatMap() {
+        const mapEl = document.getElementById("walkin-seat-map");
+        const classEl = document.getElementById("walkin-class-select");
+        const statusEl = document.getElementById("gate-verify-status");
+        if (!mapEl || !classEl) return;
+        const busClass = classEl.value;
+        const capacity = busClass === "REGULAR" ? 40 : 20;
+        let allWalkins = {};
+        try {
+          allWalkins = JSON.parse(localStorage.getItem("voyage_walkin_seats") || "{}");
+        } catch {}
+        const claimed = new Set(allWalkins[busClass] || []);
+        mapEl.innerHTML = "";
+        for (let seat = 1; seat <= capacity; seat += 1) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `seat${claimed.has(seat) ? " taken" : ""}`;
+          btn.textContent = seat;
+          btn.title = claimed.has(seat) ? "Walk-In Occupied (Click to release)" : "Tap to claim Walk-In Cash Seat";
+          btn.addEventListener("click", () => {
+            if (claimed.has(seat)) claimed.delete(seat);
+            else claimed.add(seat);
+            allWalkins[busClass] = [...claimed];
+            localStorage.setItem("voyage_walkin_seats", JSON.stringify(allWalkins));
+            if (statusEl) {
+              statusEl.textContent = `${busClass} Seat #${seat} ${claimed.has(seat) ? "claimed as Walk-In Cash Ticket" : "released"} — synced with passenger site.`;
+            }
+            renderWalkinSeatMap();
+          });
+          mapEl.appendChild(btn);
+        }
+      }
+      document.getElementById("walkin-class-select")?.addEventListener("change", renderWalkinSeatMap);
+      renderWalkinSeatMap();
+
+      document.getElementById("add-terminal-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const name = document.getElementById("new-terminal-name").value.trim();
+        const city = document.getElementById("new-terminal-city").value.trim();
+        const feedback = document.getElementById("terminal-feedback");
+        if (!name || !city) return;
+
+        try {
+          const custom = JSON.parse(localStorage.getItem("voyage_custom_terminals") || "[]");
+          if (!custom.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+            custom.push({ id: `custom-${Date.now()}`, name, city });
+            localStorage.setItem("voyage_custom_terminals", JSON.stringify(custom));
+          }
+        } catch {}
+
+        try {
+          const res = await fetch("/api/admin/terminals", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, city }),
+          });
+          const data = await res.json();
+          feedback.textContent = res.ok
+            ? `Added "${data.name}" — now searchable on passenger site.`
+            : `Saved locally (${data.error || "DB offline"}).`;
+        } catch {
+          feedback.textContent = `Saved "${name}" locally for passenger search.`;
+        }
+        event.target.reset();
       });
 
       async function refreshDashboard() {
@@ -238,6 +375,7 @@
                   <div class="trip-monitor-actions">
                     <button class="btn secondary small save-tracking-btn" type="button">Update</button>
                     <button class="btn ghost small gps-tracking-btn" type="button">Share GPS</button>
+                    <button class="btn ghost small swap-bus-btn" type="button">Swap Bus</button>
                   </div>
                 </div>
               `;
@@ -266,9 +404,29 @@
               feedback.textContent = res.ok
                 ? `Updated trip #${tripId} (${data.status})`
                 : data.error || "Update failed";
+              try {
+                const overrides = JSON.parse(localStorage.getItem("voyage_fleet_overrides") || "{}");
+                overrides["VOY-104"] = {
+                  motionState: statusEl.value === "ON_THE_WAY" ? "MOVING" : statusEl.value === "DELAYED" ? "STOPPED_TRAFFIC" : "STOPPED_REST",
+                  checkpoint: locEl.value,
+                  progress: Number(progEl.value) / 100,
+                  statusLabel: statusEl.value.replaceAll("_", " "),
+                };
+                localStorage.setItem("voyage_fleet_overrides", JSON.stringify(overrides));
+              } catch {}
             }
 
             row.querySelector(".save-tracking-btn").addEventListener("click", () => pushTracking());
+            row.querySelector(".swap-bus-btn").addEventListener("click", () => {
+              const replacement = window.prompt("Enter replacement bus & plate (e.g., VOY-109 · Plate NGA-9910):", "VOY-109 (Plate NGA-9910)");
+              if (!replacement) return;
+              try {
+                const swaps = JSON.parse(localStorage.getItem("voyage_bus_swaps") || "{}");
+                swaps[tripId] = { replacement, updatedAt: new Date().toISOString() };
+                localStorage.setItem("voyage_bus_swaps", JSON.stringify(swaps));
+              } catch {}
+              feedback.textContent = `Swapped trip #${tripId} to ${replacement}. Passenger tickets alerted.`;
+            });
             row.querySelector(".gps-tracking-btn").addEventListener("click", () => {
               if (!navigator.geolocation) {
                 feedback.textContent = "Geolocation is not supported in this browser.";

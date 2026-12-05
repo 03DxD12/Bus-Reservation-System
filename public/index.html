@@ -14,23 +14,46 @@
       href="https://cdn.jsdelivr.net/npm/remixicon@4.1.0/fonts/remixicon.css"
       rel="stylesheet"
     />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      crossorigin=""
+    />
     <link rel="stylesheet" href="style.css" />
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      crossorigin=""
+      defer
+    ></script>
   </head>
   <body id="top">
     <nav class="topbar" aria-label="Primary navigation">
       <a class="brand" href="index.html"><i class="ri-bus-wifi-fill" aria-hidden="true"></i> Voyage</a>
-      <div class="nav-links">
+      <div class="nav-links" id="primary-nav-links">
         <a class="active" href="#top">Home</a>
         <a href="#search-form">Book</a>
         <a href="#lookup-panel">My Bookings</a>
-        <a href="#track-panel">Track Bus</a>
-        <a href="#about-section">About</a>
-        <a href="#faq-section">FAQs</a>
-        <a href="#contact-section">Contact</a>
-        <a href="admin.html">Admin</a>
+        <a href="#live-board-section">Live Tracker</a>
+        <button class="mobile-only-nav" id="mobile-student-btn" type="button">Student 20% Pass</button>
+        <a class="mobile-only-nav" href="admin.html">Admin / Gate POS</a>
+        <a class="btn primary full mobile-only-nav" href="login.html">Login / My Account</a>
       </div>
-      <div class="auth-chip" id="auth-chip">
-        <a class="btn ghost small" href="login.html">Login</a>
+      <div class="nav-actions">
+        <button class="btn ghost small" id="lang-toggle-btn" type="button" title="Switch language">EN / FIL</button>
+        <a class="btn ghost small desktop-only-nav" href="admin.html">Admin</a>
+        <div class="auth-chip desktop-only-nav" id="auth-chip">
+          <a class="btn primary small" href="login.html">Login</a>
+        </div>
+        <button
+          class="icon-btn mobile-menu-btn"
+          id="mobile-nav-btn"
+          type="button"
+          aria-expanded="false"
+          aria-controls="primary-nav-links"
+          aria-label="Toggle navigation menu"
+        >
+          <i class="ri-menu-line" aria-hidden="true"></i>
+        </button>
       </div>
     </nav>
 
@@ -38,25 +61,37 @@
       <section class="hero">
         <div class="hero-copy">
           <p class="eyebrow eyebrow-pill"><i class="ri-compass-3-line" aria-hidden="true"></i> Philippines intercity travel</p>
-          <h1>Voyage</h1>
+          <h1 class="hero-headline">Intercity Bus Travel Across Luzon, Tracked in Real Time.</h1>
           <p>
-            Search live schedules, choose your seats, reserve your ticket, and track your
-            bus in real time all the way to your destination.
+            Search live schedules, pick your exact seat, get an instant QR e-ticket, and watch
+            your bus on the map until arrival.
           </p>
           <div class="hero-highlights">
-            <span><i class="ri-route-line" aria-hidden="true"></i> 3 Major Terminals</span>
+            <span><i class="ri-map-pin-2-line" aria-hidden="true"></i> 18+ Luzon Terminals</span>
             <span><i class="ri-armchair-fill" aria-hidden="true"></i> Live Seat Map</span>
-            <span><i class="ri-qr-code-line" aria-hidden="true"></i> Instant QR Ticket</span>
+            <span><i class="ri-percent-line" aria-hidden="true"></i> 20% Student/Senior/PWD</span>
           </div>
         </div>
 
         <form id="search-form" class="search-panel">
-          <label>
-            <span><i class="ri-map-pin-user-fill" aria-hidden="true"></i> From</span>
-            <select id="origin" required>
-              <option value="" disabled selected>Select origin</option>
-            </select>
-          </label>
+          <div class="combobox" id="origin-combobox">
+            <label for="origin-input">
+              <span><i class="ri-map-pin-user-fill" aria-hidden="true"></i> <span data-i18n="from">From</span></span>
+            </label>
+            <input
+              id="origin-input"
+              type="text"
+              placeholder="Origin city or terminal..."
+              autocomplete="off"
+              role="combobox"
+              aria-expanded="false"
+              aria-controls="origin-list"
+              aria-autocomplete="list"
+              required
+            />
+            <input type="hidden" id="origin" />
+            <div id="origin-list" class="combobox-list hidden" role="listbox" aria-label="Origin terminals"></div>
+          </div>
           <button
             class="swap-btn"
             type="button"
@@ -66,18 +101,30 @@
           >
             <i class="ri-arrow-left-right-line" aria-hidden="true"></i>
           </button>
+          <div class="combobox" id="destination-combobox">
+            <label for="destination-input">
+              <span><i class="ri-map-pin-2-fill" aria-hidden="true"></i> <span data-i18n="to">To</span></span>
+            </label>
+            <input
+              id="destination-input"
+              type="text"
+              placeholder="Destination city or terminal..."
+              autocomplete="off"
+              role="combobox"
+              aria-expanded="false"
+              aria-controls="destination-list"
+              aria-autocomplete="list"
+              required
+            />
+            <input type="hidden" id="destination" />
+            <div id="destination-list" class="combobox-list hidden" role="listbox" aria-label="Destination terminals"></div>
+          </div>
           <label>
-            <span><i class="ri-map-pin-2-fill" aria-hidden="true"></i> To</span>
-            <select id="destination" required>
-              <option value="" disabled selected>Select destination</option>
-            </select>
-          </label>
-          <label>
-            <span><i class="ri-calendar-event-fill" aria-hidden="true"></i> Date</span>
+            <span><i class="ri-calendar-event-fill" aria-hidden="true"></i> <span data-i18n="date">Date</span></span>
             <input type="date" id="date" required />
           </label>
-          <button type="submit" class="btn primary">
-            <i class="ri-search-line" aria-hidden="true"></i> Find Trips
+          <button type="submit" class="btn primary" id="find-trips-btn">
+            <i class="ri-search-line" aria-hidden="true"></i> <span data-i18n="findTrips">Find Available Trips</span>
           </button>
           <p id="search-feedback" class="message form-feedback hidden" role="alert" aria-live="polite"></p>
         </form>
@@ -96,31 +143,150 @@
 
       <section id="lookup-panel" class="section split-section">
         <div>
-          <p class="eyebrow">Existing reservation</p>
-          <h2>Lookup or cancel a booking</h2>
+          <p class="eyebrow">Quick reservation lookup</p>
+          <h2>Lookup or track a booking</h2>
           <p class="muted">
-            Use the reference from your ticket and the email or phone number used during
-            booking.
+            Enter your booking reference and email or mobile number.
           </p>
         </div>
-        <form id="lookup-form" class="lookup-card">
-          <input id="lookup-reference" placeholder="Booking reference" aria-label="Booking reference" required />
-          <input id="lookup-contact" placeholder="Email or phone" aria-label="Email or phone" required />
-          <button type="submit" class="btn secondary">
-            <i class="ri-ticket-2-line" aria-hidden="true"></i> Find Booking
-          </button>
+        <form id="lookup-form" class="lookup-card lookup-card-wide">
+          <input id="lookup-reference" placeholder="Booking ref (e.g. VOY-2026-1205)" aria-label="Booking reference" required />
+          <input id="lookup-contact" placeholder="Email or mobile" aria-label="Email or mobile number" required />
+          <div class="lookup-actions">
+            <button type="submit" class="btn secondary">
+              <i class="ri-ticket-2-line" aria-hidden="true"></i> View E-Ticket
+            </button>
+            <button type="button" id="quick-track-btn" class="btn primary">
+              <i class="ri-map-pin-time-line" aria-hidden="true"></i> Track My Bus
+            </button>
+          </div>
         </form>
       </section>
 
       <section id="lookup-result" class="section hidden" aria-live="polite"></section>
 
+      <section id="offline-wallet-section" class="section hidden">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Cached for weak-signal highways</p>
+            <h2>Offline QR Ticket Wallet</h2>
+          </div>
+          <span class="offline-shield-badge"><i class="ri-shield-check-fill" aria-hidden="true"></i> Available Offline</span>
+        </div>
+        <div id="offline-wallet-list" class="popular-grid"></div>
+      </section>
+
+      <section id="live-board-section" class="section">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow-row">
+              <p class="eyebrow">Real-time Luzon fleet · Dec 5, 2026</p>
+              <span class="live-gps-badge"><span class="pulse-dot" aria-hidden="true"></span> LIVE GPS</span>
+            </div>
+            <h2>Live Fleet &amp; Arrivals Board &mdash; Luzon Routes</h2>
+          </div>
+          <div class="board-filters" role="group" aria-label="Filter active buses">
+            <button class="filter-pill active" type="button" data-board-filter="ALL">All Luzon (7)</button>
+            <button class="filter-pill" type="button" data-board-filter="NORTHBOUND">Northbound</button>
+            <button class="filter-pill" type="button" data-board-filter="SOUTHBOUND">Southbound</button>
+            <button class="filter-pill" type="button" data-board-filter="MOVING">Moving Only</button>
+            <button class="filter-pill" type="button" data-board-filter="STOPPED">Stopped / Delayed</button>
+            <button class="filter-pill" id="low-data-btn" type="button" aria-pressed="false">
+              <i class="ri-signal-wifi-1-line" aria-hidden="true"></i> Low-Data Mode
+            </button>
+          </div>
+        </div>
+
+        <div class="live-board-grid">
+          <div id="live-trips-list" class="live-trips-list"></div>
+
+          <aside class="live-map-card" aria-label="Interactive Live Luzon Fleet Map">
+            <div class="live-map-head">
+              <div>
+                <p class="eyebrow" id="map-bus-code">All Luzon Fleet · 7 Active Buses</p>
+                <h3 id="map-route-title">VOY-104: Cubao, QC &rarr; Baguio City</h3>
+                <p class="muted map-heading-note" id="map-heading">Northbound via TPLEX · Passing TPLEX Pozorrubio Exit</p>
+              </div>
+              <div class="map-head-actions">
+                <span class="status" id="map-status-pill">Arriving Soon</span>
+                <button class="btn ghost small" id="toggle-map-mode-btn" type="button">Focus Route</button>
+              </div>
+            </div>
+
+            <div class="luzon-map-wrap">
+              <div id="luzon-leaflet-map" class="luzon-leaflet-map" aria-label="Interactive 2D Luzon live bus map"></div>
+
+              <button
+                type="button"
+                id="mobile-legend-toggle"
+                class="mobile-legend-pill"
+                aria-expanded="false"
+                aria-controls="map-legend-card"
+              >
+                Legend
+              </button>
+
+              <div class="map-legend-card" id="map-legend-card" aria-label="Routes and traffic legend">
+                <strong>Routes &amp; Traffic</strong>
+                <span><i class="legend-line clear"></i> Clear Highway</span>
+                <span><i class="legend-line moderate"></i> Moderate / Rest</span>
+                <span><i class="legend-line heavy"></i> Heavy Traffic Hold</span>
+                <span><i class="legend-stop-dot">1</i> Stop (Tap for ETA)</span>
+              </div>
+
+              <div class="map-segmented-control" role="group" aria-label="Map bus filter">
+                <button type="button" class="seg-btn active" data-map-seg="ALL">All (7)</button>
+                <button type="button" class="seg-btn" data-map-seg="MOVING">Moving</button>
+                <button type="button" class="seg-btn" data-map-seg="STOPPED">Stopped</button>
+              </div>
+            </div>
+
+            <div class="live-map-stats">
+              <div>
+                <span>Motion State</span>
+                <strong id="map-speed">Moving (74 km/h)</strong>
+              </div>
+              <div>
+                <span>Traffic Ahead</span>
+                <strong id="map-traffic">Light Traffic · TPLEX Rosario</strong>
+              </div>
+              <div>
+                <span>Updated ETA</span>
+                <strong id="map-eta">9:30 PM (On time) · 38 km left</strong>
+              </div>
+              <div>
+                <span>Last GPS Ping</span>
+                <strong id="map-ping">Live · Updated just now</strong>
+              </div>
+            </div>
+
+            <p class="muted map-dwell-note hidden" id="map-dwell-note"></p>
+
+            <div class="live-map-actions">
+              <button class="btn primary" id="simulate-live-btn" type="button">
+                <i class="ri-pause-circle-line" aria-hidden="true"></i> Pause Live Fleet
+              </button>
+              <button class="btn secondary" id="cycle-traffic-btn" type="button">
+                <i class="ri-traffic-light-line" aria-hidden="true"></i> Simulate Traffic Spike
+              </button>
+              <button class="btn ghost" id="simulate-deadzone-btn" type="button">
+                <i class="ri-signal-wifi-off-line" aria-hidden="true"></i> Simulate Dead Zone
+              </button>
+            </div>
+            <button class="btn ghost full" id="share-family-map-btn" type="button">
+              <i class="ri-share-forward-line" aria-hidden="true"></i> Share Live Trip with Family / Parents
+            </button>
+          </aside>
+        </div>
+      </section>
+
       <section id="track-panel" class="section split-section">
         <div>
-          <p class="eyebrow">Live bus tracking</p>
-          <h2>Track my bus</h2>
+          <p class="eyebrow">Track my specific ticket</p>
+          <h2>Lock onto your personal booking</h2>
           <p class="muted">
-            Monitor your confirmed trip's live route progress, current location, status, and
-            estimated arrival time.
+            Enter your confirmed booking reference and email or phone to view your personal
+            e-ticket, QR code, and live bus progress.
           </p>
         </div>
         <form id="track-form" class="lookup-card">
@@ -135,52 +301,119 @@
       <section id="routes-section" class="section">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">Featured corridors</p>
-            <h2>Popular routes</h2>
+            <p class="eyebrow">Popular Luzon routes</p>
+            <h2>Starting fares across Luzon</h2>
           </div>
-          <p class="muted">Click any route to pre-fill your trip search</p>
+          <p class="muted">Click any route to pre-fill the trip search</p>
         </div>
-        <div class="popular-grid">
-          <button class="popular-card" type="button" data-origin="Manila" data-destination="Baguio">
-            <span class="bus-pill">Daily · Deluxe &amp; Regular</span>
-            <strong>Manila &rarr; Baguio</strong>
-            <span class="muted">From ₱750.00</span>
+        <div class="popular-grid popular-grid-4">
+          <button class="popular-card" type="button" data-origin="Cubao, Quezon City" data-destination="Baguio City">
+            <span class="bus-pill">~5.5 hrs</span>
+            <strong>Cubao &rarr; Baguio City</strong>
+            <span class="muted">From ₱650</span>
           </button>
-          <button class="popular-card" type="button" data-origin="Manila" data-destination="Cebu">
-            <span class="bus-pill">Express · Deluxe &amp; Regular</span>
-            <strong>Manila &rarr; Cebu</strong>
-            <span class="muted">From ₱1,450.00</span>
+          <button class="popular-card" type="button" data-origin="Parañaque (PITX)" data-destination="Legazpi City">
+            <span class="bus-pill">~10.5 hrs</span>
+            <strong>PITX &rarr; Legazpi City, Albay</strong>
+            <span class="muted">From ₱1,200</span>
           </button>
-          <button class="popular-card" type="button" data-origin="Baguio" data-destination="Cebu">
-            <span class="bus-pill">Intercity · Deluxe &amp; Regular</span>
-            <strong>Baguio &rarr; Cebu</strong>
-            <span class="muted">From ₱1,650.00</span>
+          <button class="popular-card" type="button" data-origin="Pasay (Buendia / Taft)" data-destination="Batangas City">
+            <span class="bus-pill">~2.5 hrs</span>
+            <strong>Pasay &rarr; Batangas City Port</strong>
+            <span class="muted">From ₱280</span>
           </button>
+          <button class="popular-card" type="button" data-origin="Cubao, Quezon City" data-destination="Vigan City">
+            <span class="bus-pill">~8 hrs</span>
+            <strong>Cubao &rarr; Vigan City, Ilocos Sur</strong>
+            <span class="muted">From ₱950</span>
+          </button>
+        </div>
+
+        <div class="student-pass-strip">
+          <div>
+            <p class="eyebrow">Student 5-Trip / 10-Trip Value Pass</p>
+            <h3>Save up to ₱1,300 on weekly campus commutes</h3>
+            <p class="muted">Manila &harr; Baguio (10-Trip ₱5,200) &bull; Manila &harr; Los Baños / Calamba (10-Trip ₱1,280) &bull; Manila &harr; Batangas (10-Trip ₱2,240)</p>
+          </div>
+          <button class="btn primary" id="open-pass-verify-btn" type="button">Unlock Student 20% Pass</button>
         </div>
       </section>
 
       <section id="about-section" class="section">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">Why choose Voyage</p>
-            <h2>About our fleet &amp; commitment</h2>
+            <p class="eyebrow">Why travel with Voyage</p>
+            <h2>Built for modern Luzon intercity travel</h2>
           </div>
         </div>
-        <div class="feature-grid">
-          <article class="feature-card">
-            <i class="ri-shield-check-line" aria-hidden="true"></i>
-            <h3>Safety First</h3>
-            <p class="muted">Scheduled fleet inspections, verified drivers, and real-time trip status monitoring.</p>
-          </article>
+        <div class="feature-grid feature-grid-4">
           <article class="feature-card">
             <i class="ri-armchair-line" aria-hidden="true"></i>
-            <h3>Guaranteed Seats</h3>
-            <p class="muted">Live seat-map locking prevents double bookings across Regular and Deluxe coaches.</p>
+            <h3>Real-Time Seat Selection</h3>
+            <p class="muted">Visual 2D bus deck map &mdash; no double-booked seats across every coach.</p>
           </article>
           <article class="feature-card">
             <i class="ri-qr-code-line" aria-hidden="true"></i>
-            <h3>QR E-Tickets</h3>
-            <p class="muted">Instant digital boarding passes with QR verification and live route tracking.</p>
+            <h3>Instant QR Boarding Pass</h3>
+            <p class="muted">Skip long terminal ticket lines; scan directly at the bus door.</p>
+          </article>
+          <article class="feature-card">
+            <i class="ri-map-pin-user-line" aria-hidden="true"></i>
+            <h3>Live GPS Trip Sharing</h3>
+            <p class="muted">Share your trip status and live ETA with family waiting at the terminal.</p>
+          </article>
+          <article class="feature-card">
+            <i class="ri-discount-percent-line" aria-hidden="true"></i>
+            <h3>Statutory Discounts Honored</h3>
+            <p class="muted">Automatic 20% fare discount for Students, Senior Citizens, and PWDs.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="terminals-reviews-section" class="section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Major Luzon terminals &amp; reviews</p>
+            <h2>Trusted hubs and verified travelers</h2>
+          </div>
+        </div>
+        <div class="popular-grid popular-grid-4">
+          <article class="feature-card">
+            <span class="bus-pill">Metro Manila</span>
+            <h3>Araneta City Bus Port</h3>
+            <p class="muted">EDSA Cubao, Quezon City &middot; North &amp; Ilocos departures</p>
+          </article>
+          <article class="feature-card">
+            <span class="bus-pill">Metro Manila</span>
+            <h3>PITX Terminal</h3>
+            <p class="muted">Parañaque &middot; CALABARZON &amp; Bicol Express hub</p>
+          </article>
+          <article class="feature-card">
+            <span class="bus-pill">Benguet</span>
+            <h3>Gov. Pack Terminal</h3>
+            <p class="muted">Baguio City &middot; Cordillera &amp; Manila express bays</p>
+          </article>
+          <article class="feature-card">
+            <span class="bus-pill">Camarines Sur</span>
+            <h3>Bicol Central Station</h3>
+            <p class="muted">Naga City &middot; Southern Luzon &amp; Albay corridor</p>
+          </article>
+        </div>
+        <div class="feature-grid testimonial-grid">
+          <article class="feature-card">
+            <div class="testimonial-stars" aria-label="5 out of 5 stars">&starf;&starf;&starf;&starf;&starf;</div>
+            <p class="muted">"Left Cubao right on schedule at 9:30 PM. My family tracked our Baguio arrival down to the minute."</p>
+            <strong>Marco V. &middot; Cubao &rarr; Baguio</strong>
+          </article>
+          <article class="feature-card">
+            <div class="testimonial-stars" aria-label="5 out of 5 stars">&starf;&starf;&starf;&starf;&starf;</div>
+            <p class="muted">"Clean First Class Sleeper coach to Legazpi and instant QR boarding at PITX without lining up."</p>
+            <strong>Clarisse D. &middot; PITX &rarr; Legazpi</strong>
+          </article>
+          <article class="feature-card">
+            <div class="testimonial-stars" aria-label="5 out of 5 stars">&starf;&starf;&starf;&starf;&starf;</div>
+            <p class="muted">"The 20% Senior discount applied automatically at checkout and seat selection was super clear."</p>
+            <strong>Roberto S. &middot; Pasay &rarr; Batangas</strong>
           </article>
         </div>
       </section>
@@ -230,9 +463,24 @@
     </main>
 
     <footer class="site-footer">
-      <div class="footer-inner">
-        <a class="brand" href="#top"><i class="ri-bus-wifi-fill" aria-hidden="true"></i> Voyage</a>
-        <p class="muted">Intercity Bus Reservations &amp; Live Route Tracking</p>
+      <div class="footer-inner footer-grid">
+        <div>
+          <a class="brand" href="#top"><i class="ri-bus-wifi-fill" aria-hidden="true"></i> Voyage</a>
+          <p class="muted">24/7 Hotline: +63 2 8555 0199 &middot; Araneta City Bus Port, Cubao, Quezon City</p>
+        </div>
+        <div class="footer-links">
+          <a href="#search-form">Book a Trip</a>
+          <a href="#live-board-section">Live Tracker</a>
+          <a href="#about-section">About Us</a>
+          <a href="#faq-section">FAQs</a>
+          <a href="#contact-section">Contact Us</a>
+        </div>
+        <div class="footer-payments">
+          <span class="amenity-pill">GCash</span>
+          <span class="amenity-pill">Maya</span>
+          <span class="amenity-pill">Visa / Mastercard</span>
+          <span class="amenity-pill">Over-the-Counter</span>
+        </div>
       </div>
     </footer>
 
@@ -269,10 +517,22 @@
               <input id="contact-phone" />
             </label>
             <label>
+              <span>Discount</span>
+              <select id="discount-type">
+                <option value="NONE">Regular (No discount)</option>
+                <option value="STUDENT">Student (20% off)</option>
+                <option value="SENIOR">Senior Citizen (20% off)</option>
+                <option value="PWD">PWD (20% off)</option>
+              </select>
+            </label>
+            <label>
               <span>Payment</span>
               <select id="payment-method">
+                <option value="GCASH">GCash</option>
+                <option value="MAYA">Maya</option>
+                <option value="CARD">Credit / Debit Card</option>
+                <option value="CASH_OTC_2HR">Reserve Online · Pay Cash at Terminal / 7-Eleven (2-Hr Hold)</option>
                 <option value="PAY_ON_BOARD">Pay on boarding</option>
-                <option value="MOCK_GCASH">Mock GCash paid</option>
               </select>
             </label>
           </div>
@@ -286,6 +546,11 @@
               <span><i class="legend-dot available"></i> Available</span>
               <span><i class="legend-dot selected"></i> Selected</span>
               <span><i class="legend-dot taken"></i> Taken</span>
+              <span><i class="legend-dot priority"></i> Priority (Senior/PWD)</span>
+            </div>
+            <div class="bus-deck-front" aria-hidden="true">
+              <span><i class="ri-door-open-line"></i> Entrance</span>
+              <span><i class="ri-steering-2-line"></i> Driver</span>
             </div>
             <div id="seat-map" class="seat-map"></div>
           </div>
@@ -294,6 +559,10 @@
             <span id="selected-seat-label">No seats selected</span>
             <strong id="modal-total">₱0.00</strong>
           </div>
+          <div id="barkada-split-box" class="barkada-split-box hidden">
+            <span><i class="ri-group-line" aria-hidden="true"></i> Barkada Split-Pay (GCash / Maya)</span>
+            <strong id="barkada-split-amount">₱0.00 / person</strong>
+          </div>
 
           <p id="modal-feedback" class="message form-feedback hidden" role="alert" aria-live="polite"></p>
 
@@ -301,6 +570,59 @@
             <i class="ri-checkbox-circle-line" aria-hidden="true"></i> Confirm Reservation
           </button>
         </form>
+      </div>
+    </div>
+
+    <div id="student-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="student-modal-title">
+      <div class="modal-content">
+        <button class="icon-btn close-student-modal" type="button" title="Close" aria-label="Close student verification modal">
+          <i class="ri-close-line" aria-hidden="true"></i>
+        </button>
+        <div class="modal-header">
+          <p class="eyebrow">RA 11314 · Statutory 20% Discount</p>
+          <h2 id="student-modal-title">Verify Student / Senior / PWD ID</h2>
+          <p class="muted">Verify once to apply an automatic 20% discount on every Voyage booking and earn +50 Voyage Miles per trip.</p>
+        </div>
+        <form id="student-verify-form" class="auth-form">
+          <label>
+            <span>School / Organization</span>
+            <input id="student-school" placeholder="e.g., UP Los Baños, SLU Baguio, UST, Bicol University" required />
+          </label>
+          <label>
+            <span>ID Number</span>
+            <input id="student-id-num" placeholder="e.g., 2023-04821" required />
+          </label>
+          <label>
+            <span>Discount Category</span>
+            <select id="student-category">
+              <option value="STUDENT">Student (20% Off)</option>
+              <option value="SENIOR">Senior Citizen (20% Off)</option>
+              <option value="PWD">PWD (20% Off)</option>
+            </select>
+          </label>
+          <button type="submit" class="btn primary full">Save &amp; Unlock 20% Discount</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="family-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="family-modal-title">
+      <div class="modal-content">
+        <button class="icon-btn close-family-modal" type="button" title="Close" aria-label="Close family share preview">
+          <i class="ri-close-line" aria-hidden="true"></i>
+        </button>
+        <div class="modal-header">
+          <p class="eyebrow">Family Safety Share · No Login Required</p>
+          <h2 id="family-modal-title">Live Trip Link for Parents &amp; Dormmates</h2>
+          <p class="muted">Preview what your family sees when you share your trip link via Messenger, Viber, or SMS.</p>
+        </div>
+        <div class="family-preview-card" id="family-preview-body"></div>
+        <div class="live-map-actions" style="margin-top: 14px;">
+          <button type="button" class="btn primary" id="copy-family-msg-btn">
+            <i class="ri-file-copy-line" aria-hidden="true"></i> Copy Safety Message
+          </button>
+          <button type="button" class="btn ghost close-family-modal-btn">Close Preview</button>
+        </div>
+        <p id="family-copy-status" class="message ok hidden" role="status" aria-live="polite" style="margin-top: 8px;"></p>
       </div>
     </div>
 

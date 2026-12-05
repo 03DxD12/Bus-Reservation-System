@@ -437,6 +437,78 @@ app.get("/api/bookings", authOptional, requireAdmin, async (req, res) => {
   }
 });
 
+app.get("/api/fleet/live", async (req, res) => {
+  try {
+    const trips = await prisma.trip.findMany({
+      where: { status: { in: ["SCHEDULED", "BOARDING", "ON_THE_WAY", "DELAYED"] } },
+      orderBy: { departureTime: "asc" },
+      take: 12,
+      include: { route: { include: { origin: true, destination: true } } },
+    });
+    res.json(
+      trips.map((trip) => ({
+        tripId: trip.id,
+        busId: `VOY-${100 + trip.id}`,
+        route: `${trip.route.origin.name} -> ${trip.route.destination.name}`,
+        busType: trip.busType,
+        departureTime: trip.departureTime,
+        arrivalTime: trip.arrivalTime,
+        tracking: getTripTracking(trip),
+      }))
+    );
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to load live fleet" });
+  }
+});
+
+app.post("/api/telemetry/ping", authOptional, requireAdmin, async (req, res) => {
+  try {
+    const tripId = Number.parseInt(req.body.tripId, 10);
+    if (!Number.isInteger(tripId) || tripId <= 0) {
+      return res.status(400).json({ error: "Valid tripId is required" });
+    }
+    const trip = await prisma.trip.findUnique({
+      where: { id: tripId },
+      include: { route: { include: { origin: true, destination: true } } },
+    });
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+
+    const existing = tripTelemetry.get(tripId) || {};
+    const lat = Number.isFinite(Number(req.body.lat)) ? Number(req.body.lat) : existing.lat ?? null;
+    const lng = Number.isFinite(Number(req.body.lng)) ? Number(req.body.lng) : existing.lng ?? null;
+    const speedKmh = Number.isFinite(Number(req.body.speedKmh))
+      ? Math.max(0, Math.round(Number(req.body.speedKmh)))
+      : existing.speedKmh ?? 0;
+    const parsedProgress = Number(req.body.progress);
+    const progress = Number.isFinite(parsedProgress)
+      ? Math.min(1, Math.max(0, parsedProgress))
+      : existing.progress ?? 0;
+    const currentLocation =
+      String(req.body.currentLocation || "").trim() || existing.currentLocation || trip.route.origin.name;
+
+    tripTelemetry.set(tripId, {
+      ...existing,
+      lat,
+      lng,
+      speedKmh,
+      progress,
+      currentLocation,
+      heading: String(req.body.heading || existing.heading || "").trim() || null,
+      motionState: String(req.body.motionState || existing.motionState || (speedKmh > 0 ? "MOVING" : "STOPPED")),
+      trafficLevel: String(req.body.trafficLevel || existing.trafficLevel || "LIGHT"),
+      updatedAt: new Date().toISOString(),
+    });
+
+    res.json({ ok: true, tripId, tracking: getTripTracking(trip) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to record telemetry ping" });
+  }
+});
+
 app.get("/api/admin/stats", authOptional, requireAdmin, async (req, res) => {
   try {
     const bookings = await prisma.booking.findMany({
@@ -462,6 +534,25 @@ app.get("/api/admin/stats", authOptional, requireAdmin, async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Failed to load dashboard stats" });
+  }
+});
+
+app.post("/api/admin/terminals", authOptional, requireAdmin, async (req, res) => {
+  try {
+    const name = String(req.body.name || "").trim();
+    const city = String(req.body.city || "").trim();
+    if (name.length < 2 || city.length < 2) {
+      return res.status(400).json({ error: "Terminal name and city are required" });
+    }
+    const terminal = await prisma.terminal.upsert({
+      where: { name },
+      update: { city },
+      create: { name, city },
+    });
+    res.json(terminal);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to save terminal" });
   }
 });
 
@@ -569,6 +660,8 @@ app.post("/api/bookings", authOptional, requireAuth, async (req, res) => {
       ? req.body.seatNumbers.map((seat) => Number.parseInt(seat, 10))
       : [];
     const paymentMethod = String(req.body.paymentMethod || "PAY_ON_BOARD");
+    const discountType = String(req.body.discountType || "NONE").toUpperCase();
+    const hasDiscount = ["STUDENT", "SENIOR", "PWD"].includes(discountType);
 
     if (!tripId || passengerName.length < 2 || selectedSeats.length === 0) {
       return res.status(400).json({ error: "Passenger and seat selection are required" });
@@ -614,7 +707,7 @@ app.post("/api/bookings", authOptional, requireAuth, async (req, res) => {
           contactEmail: contactEmail || null,
           contactPhone: contactPhone || null,
           seats: uniqueSeats.length,
-          totalPrice: trip.price * uniqueSeats.length,
+          totalPrice: Math.round(trip.price * uniqueSeats.length * (hasDiscount ? 0.8 : 1)),
           paymentMethod,
           paymentStatus: paymentMethod === "PAY_ON_BOARD" ? "PENDING" : "PAID",
         },
